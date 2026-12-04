@@ -548,6 +548,24 @@ function dlc_setup_cleanup_defaults( &$log ) {
 }
 
 /**
+ * آیا سایت واقعاً برای موتورهای جستجو بسته شده است؟
+ *
+ * فقط وقتی «بسته» است که ردیف ذخیره شده و مقدارش صفر باشد. اگر ردیف نباشد،
+ * وردپرس رفتار پیش‌فرضِ «باز» دارد؛ بنابراین هشدار دادن در آن حالت اشتباه است
+ * (همان اشتباهی که باعث می‌شود کاربر پیام noindex ببیند در حالی که تیک خاموش است).
+ */
+function dlc_setup_blog_public_off() {
+	return '0' === dlc_setup_blog_public_row();
+}
+
+/**
+ * آیا سایت برای موتورهای جستجو باز است؟
+ */
+function dlc_setup_blog_public_on() {
+	return ! dlc_setup_blog_public_off();
+}
+
+/**
  * حذف بخش آبی «اولین قدم را امروز بردار» از محتوای ذخیره‌شده‌ی صفحه‌ی نخست.
  *
  * چرا لازم است: بلوک‌های گوتنبرگ هنگام تازه‌سازی محتوا با نسخه‌ی جدید ادغام
@@ -684,24 +702,6 @@ function dlc_setup_blog_public_row() {
 		$wpdb->prepare( "SELECT option_value FROM {$wpdb->options} WHERE option_name = %s LIMIT 1", 'blog_public' )
 	);
 	return null === $row ? null : (string) $row;
-}
-
-/**
- * آیا سایت واقعاً برای موتورهای جستجو بسته شده است؟
- *
- * فقط وقتی «بسته» است که ردیف ذخیره شده و مقدارش صفر باشد. اگر ردیف نباشد،
- * وردپرس رفتار پیش‌فرضِ «باز» دارد؛ بنابراین هشدار دادن در آن حالت اشتباه است
- * (همان اشتباهی که باعث می‌شود کاربر پیام noindex ببیند در حالی که تیک خاموش است).
- */
-function dlc_setup_blog_public_off() {
-	return '0' === dlc_setup_blog_public_row();
-}
-
-/**
- * آیا سایت برای موتورهای جستجو باز است؟
- */
-function dlc_setup_blog_public_on() {
-	return ! dlc_setup_blog_public_off();
 }
 
 /**
