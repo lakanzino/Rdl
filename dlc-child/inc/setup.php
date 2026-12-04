@@ -810,11 +810,14 @@ add_action( 'admin_post_dlc_setup', 'dlc_setup_handle' );
  * اجرای خودکار بعد از به‌روزرسانی قالب: اولین باری که مدیر سایت وارد پیشخوان شود،
  * برگه‌های تازه ساخته و موارد بازنگری‌شده جایگزین می‌شوند. فقط یک‌بار برای هر نسخه.
  */
-function dlc_setup_auto_run() {
-	if ( wp_doing_ajax() || wp_doing_cron() || ( defined( 'IFRAME_REQUEST' ) && IFRAME_REQUEST ) ) {
+function dlc_setup_auto_run( $force = false ) {
+	if ( ! $force && ( wp_doing_ajax() || wp_doing_cron() || ( defined( 'IFRAME_REQUEST' ) && IFRAME_REQUEST ) ) ) {
 		return;
 	}
-	if ( get_option( 'dlc_seed_version' ) === DLC_SEED_VERSION || ! current_user_can( 'manage_options' ) ) {
+	if ( get_option( 'dlc_seed_version' ) === DLC_SEED_VERSION ) {
+		return;
+	}
+	if ( ! $force && ! current_user_can( 'manage_options' ) ) {
 		return;
 	}
 	// قبل از شروع ثبت می‌شود تا درخواست‌های هم‌زمان دوباره اجرا نکنند.
