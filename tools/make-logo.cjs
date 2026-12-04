@@ -1,13 +1,18 @@
 /**
  * آماده‌سازی لوگوی DLC: برش، حذف زمینه‌ی سفید، ساختن نسخه‌های وب‌پی.
- * اجرا:  NODE_PATH=/tmp/rig/node_modules node tools/make-logo.cjs <منبع>
+ * اجرا:  NODE_PATH=/tmp/rig/node_modules node tools/make-logo.cjs \
+ *          "tools/assets/logo-source-mark.png"
+ *
+ * نکته: منبع اصلی لوگو («لوگوی کامل» با نام و شعار داخل تصویر) در ارتفاع سربرگ
+ * ناخوانا می‌شود؛ به همین دلیل فقط نشان (mark) و آیکن‌ها از این ابزار ساخته می‌شوند
+ * و نام/شعار با HTML کنار نشان می‌آید. تصویر پیش‌فرض اشتراک‌گذاری هم از
+ * tools/make-og.sh ساخته می‌شود.
  */
 const fs = require('fs');
 const path = require('path');
 const sharp = require('sharp');
 
-const SRC_FULL = process.argv[2] || '/tmp/arena-coding-uploads/file_00000000af9c8210a9ab14997e4cf6da.png';
-const SRC_MARK = '/tmp/arena-coding-uploads/Picsart_26-12-04_19-24-51-393.png';
+const SRC_MARK = process.argv[2] || path.join(__dirname, 'assets', 'logo-source-mark.png');
 const OUT = path.join(__dirname, '..', 'dlc-child', 'assets', 'img');
 
 // سفید را شفاف می‌کند و لبه‌ها را نرم نگه می‌دارد (بدون هاله‌ی سفید).
@@ -41,13 +46,9 @@ async function main() {
   fs.mkdirSync(OUT, { recursive: true });
 
   // ۱) نشان کامل (نشان + DLC + Dream Language Center + شعار)
-  const full = await cutWhite(SRC_FULL, { threshold: 244 });
-  const fullMeta = await sharp(full).metadata();
-  console.log('full trimmed', fullMeta.width + 'x' + fullMeta.height);
 
-  // نسخه‌ی کامل فقط به‌عنوان مرجع نگه داشته می‌شود؛ در سایت استفاده نمی‌شود
-  // (در ارتفاع کمِ سربرگ، نام و شعار داخل تصویر ناخوانا می‌شود).
-  void full;
+  // نسخه‌ی کاملِ لوگو در سایت استفاده نمی‌شود: در ارتفاع کمِ سربرگ، نام و شعارِ
+  // داخل تصویر ناخوانا می‌شود. منبعش در tools/assets برای مرجع مانده است.
 
   // ۲) فقط نشان (بدون نوشته) برای آیکن و پاورقی
   const mark = await cutWhite(SRC_MARK, { threshold: 244 });
