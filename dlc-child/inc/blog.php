@@ -15,6 +15,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 
 const DLC_AUTHOR_NAME = 'یونس دلفانی';
 const DLC_AUTHOR_ROLE = 'مترجم و کارشناس زبان انگلیسی';
+const DLC_BRAND_SLOGAN = 'انگلیسی را مثل زبان مادری صحبت کن';
 
 /**
  * نشانه‌ی %astra% نباید ترجمه شود؛ وگرنه آسترا خودِ ترجمه را چاپ می‌کند.

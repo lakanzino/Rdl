@@ -1,0 +1,147 @@
+<?php
+/**
+ * هویت بصری: لوگو، شعار، آیکن سایت و بلوک معرفی در پاورقی.
+ *
+ * فایل‌های تصویری از `tools/make-logo.cjs` ساخته می‌شوند:
+ *   logo-mark.png / logo-mark@2x.webp  (نشان DLC، زمینه‌ی شفاف)
+ *   icon-*.png, apple-touch-icon.png, favicon-32.png
+ *   og-default.jpg  (تصویر اشتراک‌گذاری ۱۲۰۰×۶۳۰)
+ *
+ * @package dlc-child
+ */
+
+if ( ! defined( 'ABSPATH' ) ) {
+	exit;
+}
+
+/**
+ * نام کامل برند و شعارها.
+ */
+function dlc_brand_name() {
+	return 'Dream Language Center';
+}
+
+function dlc_brand_short() {
+	return 'DLC';
+}
+
+/**
+ * شعار سایت (زیرنویس برند).
+ */
+function dlc_brand_slogan() {
+	return 'انگلیسی را مثل زبان مادری صحبت کن';
+}
+
+/**
+ * شعار سه‌کلمه‌ای لوگو.
+ */
+function dlc_brand_motto() {
+	return 'Learn · Communicate · Grow';
+}
+
+/**
+ * آدرس یک فایل تصویری داخل قالب.
+ *
+ * @param string $file نام فایل.
+ */
+function dlc_brand_asset( $file ) {
+	return DLC_CHILD_URI . 'assets/img/' . $file;
+}
+
+/**
+ * نسخه‌ی متنی شعار برای عنوان و توضیح سایت.
+ */
+function dlc_brand_title_suffix() {
+	return 'آموزشگاه زبان انگلیسی در دورود، لرستان';
+}
+
+/**
+ * نشان DLC (بدون نوشته) به‌شکل تصویر واکنش‌گرا.
+ *
+ * در سربرگ و پاورقی، نشان در کنار متن HTML می‌آید تا در اندازه‌های کوچک
+ * خوانا بماند؛ متنِ داخل فایل تصویری در ارتفاع کم ناخوانا می‌شود.
+ *
+ * @param int  $height ارتفاع نمایش (پیکسل).
+ * @param bool $lazy   بارگذاری تنبل.
+ * @param bool $deco   تزئینی است (alt خالی).
+ */
+function dlc_brand_mark_img( $height = 46, $lazy = false, $deco = false ) {
+	$width   = (int) round( $height * 1.537 ); // نسبت تصویر برش‌خورده: ۸۸۲×۵۷۴.
+	$loading = $lazy ? ' loading="lazy"' : '';
+	$alt     = $deco ? '' : 'DLC — ' . dlc_brand_name();
+	$aria    = $deco ? ' aria-hidden="true"' : '';
+
+	return sprintf(
+		'<picture class="dlc-logo__img"><source type="image/webp" srcset="%1$s"><img src="%2$s" width="%3$d" height="%4$d" alt="%5$s" decoding="async"%6$s%7$s></picture>',
+		esc_url( dlc_brand_asset( 'logo-mark@2x.webp' ) ),
+		esc_url( dlc_brand_asset( 'logo-mark.png' ) ),
+		$width,
+		$height,
+		esc_attr( $alt ),
+		$aria,
+		$loading
+	);
+}
+
+/**
+ * جایگزینی لوگوی آسترا با لوگوی DLC در سربرگ سایت.
+ *
+ * فقط در پیش‌نمایش سفارشی‌سازی دست نمی‌زنیم تا ابزار ویرایش آسترا کار کند.
+ *
+ * @param string $html نشانه‌گذاری فعلی آسترا.
+ */
+function dlc_brand_header_logo( $html ) {
+	if ( is_customize_preview() ) {
+		return $html;
+	}
+	$link = sprintf(
+		'<a href="%1$s" class="dlc-logo" rel="home" aria-label="%2$s">%3$s<span class="dlc-logo__text"><span class="dlc-logo__name">DLC</span><span class="dlc-logo__full">%4$s</span><span class="dlc-logo__slogan">%5$s</span></span></a>',
+		esc_url( home_url( '/' ) ),
+		esc_attr( get_bloginfo( 'name' ) . ' — ' . dlc_brand_slogan() ),
+		dlc_brand_mark_img( 46 ),
+		esc_html( dlc_brand_name() ),
+		esc_html( dlc_brand_slogan() )
+	);
+	return $link;
+}
+add_filter( 'astra_logo', 'dlc_brand_header_logo' );
+
+/**
+ * آیکن سایت و رنگ نوار مرورگر.
+ */
+function dlc_brand_head() {
+	printf(
+		'<link rel="icon" href="%1$s" sizes="any">' . "\n"
+		. '<link rel="icon" type="image/png" sizes="32x32" href="%2$s">' . "\n"
+		. '<link rel="apple-touch-icon" href="%3$s">' . "\n"
+		. '<meta name="theme-color" content="%4$s">' . "\n",
+		esc_url( dlc_brand_asset( 'icon-512.png' ) ),
+		esc_url( dlc_brand_asset( 'favicon-32.png' ) ),
+		esc_url( dlc_brand_asset( 'apple-touch-icon.png' ) ),
+		'#14243A'
+	);
+}
+add_action( 'wp_head', 'dlc_brand_head', 3 );
+
+/**
+ * بلوک معرفی و شعار در بالای پاورقی سایت.
+ */
+function dlc_brand_footer_block() {
+	$level = function_exists( 'dlc_setup_find' ) ? dlc_setup_find( 'level-test' ) : 0;
+	$cta   = $level && 'publish' === get_post_status( $level ) ? get_permalink( $level ) : '';
+	?>
+	<div class="dlc-footer-brand">
+		<div class="dlc-footer-brand__inner">
+			<div class="dlc-footer-brand__mark"><?php echo dlc_brand_mark_img( 88, true, true ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?></div>
+			<p class="dlc-footer-brand__name"><?php echo esc_html( dlc_brand_name() ); ?></p>
+			<p class="dlc-footer-brand__slogan"><?php echo esc_html( dlc_brand_slogan() ); ?></p>
+			<p class="dlc-footer-brand__motto"><?php echo esc_html( dlc_brand_motto() ); ?></p>
+			<?php if ( $cta ) : ?>
+				<a class="dlc-footer-brand__cta" href="<?php echo esc_url( $cta ); ?>">تعیین سطح رایگان&nbsp;·&nbsp;۲ دقیقه</a>
+			<?php endif; ?>
+			<p class="dlc-footer-brand__where"><?php echo esc_html( dlc_brand_title_suffix() ); ?></p>
+		</div>
+	</div>
+	<?php
+}
+add_action( 'astra_footer_content_top', 'dlc_brand_footer_block' );

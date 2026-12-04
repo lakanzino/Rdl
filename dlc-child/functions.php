@@ -83,3 +83,13 @@ require_once DLC_CHILD_DIR . 'inc/seo.php';
  * نمایش مقالات: نام نویسنده، جعبه‌ی نویسنده، رفع «%آسترا%»، انتقال نشانی‌های حذف‌شده.
  */
 require_once DLC_CHILD_DIR . 'inc/blog.php';
+
+/**
+ * هویت بصری: لوگو در سربرگ، شعار، آیکن سایت و بلوک معرفی در پاورقی.
+ */
+require_once DLC_CHILD_DIR . 'inc/brand.php';
+
+/**
+ * آزمون تعیین سطح آنلاین (شورت‌کد [dlc_level_test]).
+ */
+require_once DLC_CHILD_DIR . 'inc/level-test.php';

@@ -374,3 +374,314 @@ h1, h2, h3, h4, h5, h6,
 	font-size: 0.9rem;
 	color: var(--ast-global-color-3, #3f4a5a);
 }
+
+/* ───────── لوگو و شعار ───────── */
+.dlc-logo {
+	align-items: center;
+	display: inline-flex;
+	gap: 0.65rem;
+	max-width: 100%;
+	min-width: 0;
+	text-decoration: none;
+}
+
+.dlc-logo__img {
+	flex: 0 1 auto;
+	min-width: 0;
+}
+
+.dlc-logo__img img {
+	display: block;
+	height: 46px;
+	max-height: 46px;
+	width: auto;
+}
+
+.dlc-logo__text {
+	display: flex;
+	flex-direction: column;
+	line-height: 1.25;
+	min-width: 0;
+}
+
+.dlc-logo__name {
+	color: #14243a;
+	font-family: "Courier Prime", monospace;
+	font-size: 1.12rem;
+	font-weight: 700;
+	letter-spacing: 0.06em;
+}
+
+.dlc-logo__full {
+	color: #1d4e89;
+	font-family: "Courier Prime", "Vazirmatn", Tahoma, Arial, sans-serif;
+	font-size: 0.58rem;
+	letter-spacing: 0.04em;
+	text-transform: uppercase;
+	white-space: nowrap;
+}
+
+.dlc-logo__slogan {
+	color: #3f4a5a;
+	font-family: "Vazirmatn", Tahoma, Arial, sans-serif;
+	font-size: 0.73rem;
+	line-height: 1.7;
+	margin-top: 0.15rem;
+	max-width: 9.5rem;
+}
+
+.site-header .ast-builder-layout-logo .site-logo-img,
+.site-header .ast-builder-layout-logo .ast-builder-logo {
+	max-width: none;
+}
+
+.site-header .ast-builder-layout-logo .site-title,
+.site-header .ast-builder-layout-logo .site-description {
+	display: none;
+}
+
+@media (max-width: 921px) {
+	.dlc-logo__img img {
+		height: 40px;
+	}
+}
+
+@media (max-width: 544px) {
+	.dlc-logo__slogan,
+	.dlc-logo__full {
+		display: none;
+	}
+	.dlc-logo__img img {
+		height: 36px;
+	}
+	.dlc-logo__name {
+		font-size: 1rem;
+	}
+}
+
+/* بلوک معرفی در بالای پاورقی */
+.dlc-footer-brand {
+	background: #14243a;
+	border-bottom: 1px solid rgba(250, 246, 238, 0.12);
+	padding: 2.6rem 1.25rem 2.4rem;
+	text-align: center;
+}
+
+.dlc-footer-brand__inner {
+	margin: 0 auto;
+	max-width: 620px;
+}
+
+.dlc-footer-brand__mark img {
+	display: block;
+	height: 88px;
+	margin: 0 auto 0.85rem;
+	width: auto;
+}
+
+.dlc-footer-brand__name {
+	color: #faf6ee;
+	font-family: "Courier Prime", monospace;
+	font-size: 1.05rem;
+	letter-spacing: 0.04em;
+	margin: 0 0 0.35rem;
+}
+
+.dlc-footer-brand__slogan {
+	color: #ffffff;
+	font-size: 1.25rem;
+	font-weight: 700;
+	line-height: 1.7;
+	margin: 0 0 0.4rem;
+}
+
+.dlc-footer-brand__motto {
+	color: #c9b98d;
+	font-family: "Courier Prime", monospace;
+	font-size: 0.85rem;
+	letter-spacing: 0.08em;
+	margin: 0 0 1.1rem;
+}
+
+.dlc-footer-brand__cta {
+	background: #c8452f;
+	border-radius: 10px;
+	color: #fff !important;
+	display: inline-block;
+	font-size: 0.95rem;
+	font-weight: 600;
+	margin-bottom: 0.9rem;
+	padding: 0.65rem 1.4rem;
+	text-decoration: none;
+	transition: background 0.15s ease;
+}
+
+.dlc-footer-brand__cta:hover {
+	background: #a93825;
+}
+
+.dlc-footer-brand__where {
+	color: #9aa6b8;
+	font-size: 0.82rem;
+	margin: 0;
+}
+
+/* ───────── نقشه‌ی راهنما ───────── */
+.dlc-breadcrumb {
+	color: #6b7688;
+	font-size: 0.82rem;
+	line-height: 1.9;
+	margin: 0 0 1.4rem;
+}
+
+.dlc-breadcrumb a {
+	color: #1d4e89;
+	text-decoration: none;
+}
+
+.dlc-breadcrumb a:hover {
+	text-decoration: underline;
+}
+
+.dlc-breadcrumb__sep {
+	color: #b9c1cd;
+	margin: 0 0.45rem;
+}
+
+/* ───────── مقالات مرتبط ───────── */
+.dlc-related + .dlc-author {
+	margin-top: 1.2rem;
+}
+
+.dlc-related {
+	background: #faf6ee;
+	border-radius: 12px;
+	margin: 2.2rem 0 0;
+	padding: 1.2rem 1.35rem;
+}
+
+.dlc-related__title {
+	color: #14243a;
+	font-size: 0.95rem;
+	font-weight: 700;
+	margin: 0 0 0.7rem;
+}
+
+.dlc-related__list {
+	list-style: none;
+	margin: 0;
+	padding: 0;
+}
+
+.dlc-related__list li {
+	border-bottom: 1px dashed #e4dccb;
+	line-height: 1.9;
+	padding: 0.4rem 0;
+}
+
+.dlc-related__list li:last-child {
+	border-bottom: 0;
+}
+
+.dlc-related__list a {
+	color: #1d4e89;
+	text-decoration: none;
+}
+
+.dlc-related__list a:hover {
+	text-decoration: underline;
+}
+
+.dlc-related__all {
+	font-size: 0.85rem;
+	margin: 0.6rem 0 0;
+}
+
+/* ───────── صفحه‌ی ۴۰۴ ───────── */
+.dlc-404 {
+	margin: 0 auto;
+	max-width: 640px;
+	padding: 3.5rem 1.25rem 4rem;
+	text-align: center;
+}
+
+.dlc-404 h1 {
+	color: #14243a;
+	font-size: 2rem;
+	margin: 0.3rem 0 0.8rem;
+}
+
+.dlc-404__search {
+	margin: 1.5rem 0 1.2rem;
+}
+
+.dlc-404__links {
+	list-style: none;
+	margin: 0;
+	padding: 0;
+}
+
+.dlc-404__links li {
+	line-height: 2.1;
+}
+
+.dlc-404__links a {
+	color: #1d4e89;
+	text-decoration: none;
+}
+
+.dlc-404__links a:hover {
+	text-decoration: underline;
+}
+
+/* پاورقی: ستون‌بندی بلوک معرفی و نوار پایانی */
+.site-below-footer-wrap,
+footer .site-below-footer-wrap {
+	background: #f2ece0;
+	border-top: 1px solid #e4dccb;
+}
+
+.site-below-footer-wrap .ast-footer-copyright,
+.site-below-footer-wrap .ast-footer-copyright p {
+	color: #4a5464;
+	font-size: 0.84rem;
+}
+
+.site-below-footer-wrap a {
+	color: #1d4e89;
+}
+
+.dlc-footer-brand + .site-primary-footer-wrap,
+.dlc-footer-brand + .site-above-footer-wrap {
+	border-top: 1px solid rgba(250, 246, 238, 0.12);
+}
+
+@media (min-width: 922px) {
+	.dlc-footer-brand {
+		padding-bottom: 2.8rem;
+		padding-top: 3rem;
+	}
+	.dlc-footer-brand__slogan {
+		font-size: 1.35rem;
+	}
+}
+
+/* عنوان فهرست مقالات */
+.dlc-blog-title {
+	margin: 0 auto 1.4rem;
+	max-width: 1200px;
+	padding: 0 20px;
+}
+
+.dlc-blog-title h1 {
+	color: #14243a;
+	font-size: 1.9rem;
+	line-height: 1.6;
+	margin: 0;
+}
+
+@media (min-width: 922px) {
+	.dlc-blog-title {
+		padding: 0;
+	}
+}
