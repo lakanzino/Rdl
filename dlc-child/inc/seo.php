@@ -423,9 +423,8 @@ function dlc_seo_plugin_robots( $robots ) {
 		}
 	}
 	unset( $robots['noindex'], $robots['nofollow'], $robots['noarchive'], $robots['noimageindex'] );
-	if ( empty( $robots['max-image-preview'] ) ) {
-		$robots['max-image-preview'] = 'large';
-	}
+	// max-image-preview را دست نمی‌زنیم؛ رنک‌مث خودش بعد از این فیلتر
+	// `max-image-preview:large` را در قالب درست اضافه می‌کند.
 	$robots['index']  = 'index';
 	$robots['follow'] = 'follow';
 	return $robots;
