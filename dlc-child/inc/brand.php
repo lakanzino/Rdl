@@ -84,9 +84,10 @@ function dlc_brand_mark_img( $height = 46, $lazy = false, $deco = false ) {
 }
 
 /**
- * جایگزینی لوگوی آسترا با لوگوی DLC در سربرگ سایت.
+ * جایگزینی لوگوی آسترا با نشان DLC در سربرگ سایت.
  *
- * فقط در پیش‌نمایش سفارشی‌سازی دست نمی‌زنیم تا ابزار ویرایش آسترا کار کند.
+ * فقط نشان می‌آید؛ نام و شعار در سربرگ تکرار نمی‌شوند تا نوار بالا مینیمال و
+ * همیشه یک‌خطی بماند (شعار در پاورقی و توضیح سایت هست).
  *
  * @param string $html نشانه‌گذاری فعلی آسترا.
  */
@@ -94,15 +95,12 @@ function dlc_brand_header_logo( $html ) {
 	if ( is_customize_preview() ) {
 		return $html;
 	}
-	$link = sprintf(
-		'<a href="%1$s" class="dlc-logo" rel="home" aria-label="%2$s">%3$s<span class="dlc-logo__text"><span class="dlc-logo__name">DLC</span><span class="dlc-logo__full">%4$s</span><span class="dlc-logo__slogan">%5$s</span></span></a>',
+	return sprintf(
+		'<a href="%1$s" class="dlc-logo" rel="home" aria-label="%2$s">%3$s</a>',
 		esc_url( home_url( '/' ) ),
 		esc_attr( get_bloginfo( 'name' ) . ' — ' . dlc_brand_slogan() ),
-		dlc_brand_mark_img( 46 ),
-		esc_html( dlc_brand_name() ),
-		esc_html( dlc_brand_slogan() )
+		dlc_brand_mark_img( 44 )
 	);
-	return $link;
 }
 add_filter( 'astra_logo', 'dlc_brand_header_logo' );
 
@@ -124,22 +122,72 @@ function dlc_brand_head() {
 add_action( 'wp_head', 'dlc_brand_head', 3 );
 
 /**
- * بلوک معرفی و شعار در بالای پاورقی سایت.
+ * لینک‌های ضروری پاورقی.
+ *
+ * @return array<string,string> عنوان => نشانی.
+ */
+function dlc_brand_footer_links() {
+	$out  = array();
+	$keys = array(
+		'courses'    => 'دوره‌ها',
+		'level-test' => 'تعیین سطح',
+		'blog'       => 'مقالات',
+		'about'      => 'درباره ما',
+		'contact'    => 'تماس با ما',
+		'faq'        => 'پرسش‌های متداول',
+	);
+	foreach ( $keys as $key => $label ) {
+		$id = function_exists( 'dlc_setup_find' ) ? dlc_setup_find( $key ) : 0;
+		if ( $id && 'publish' === get_post_status( $id ) ) {
+			$out[ $label ] = get_permalink( $id );
+		}
+	}
+	return $out;
+}
+
+/**
+ * پاورقی مینیمال و تیره: نشان، معرفی کوتاه، لینک‌های ضروری و کارت تعیین سطح.
  */
 function dlc_brand_footer_block() {
 	$level = function_exists( 'dlc_setup_find' ) ? dlc_setup_find( 'level-test' ) : 0;
 	$cta   = $level && 'publish' === get_post_status( $level ) ? get_permalink( $level ) : '';
+	$links = dlc_brand_footer_links();
 	?>
-	<div class="dlc-footer-brand">
-		<div class="dlc-footer-brand__inner">
-			<div class="dlc-footer-brand__mark"><?php echo dlc_brand_mark_img( 88, true, true ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?></div>
-			<p class="dlc-footer-brand__name"><?php echo esc_html( dlc_brand_name() ); ?></p>
-			<p class="dlc-footer-brand__slogan"><?php echo esc_html( dlc_brand_slogan() ); ?></p>
-			<p class="dlc-footer-brand__motto"><?php echo esc_html( dlc_brand_motto() ); ?></p>
-			<?php if ( $cta ) : ?>
-				<a class="dlc-footer-brand__cta" href="<?php echo esc_url( $cta ); ?>">تعیین سطح رایگان&nbsp;·&nbsp;۲ دقیقه</a>
-			<?php endif; ?>
-			<p class="dlc-footer-brand__where"><?php echo esc_html( dlc_brand_title_suffix() ); ?></p>
+	<div class="dlc-footer">
+		<div class="dlc-footer__inner">
+			<div class="dlc-footer__brand">
+				<a class="dlc-footer__logo" href="<?php echo esc_url( home_url( '/' ) ); ?>" aria-label="<?php echo esc_attr( get_bloginfo( 'name' ) ); ?>">
+					<?php echo dlc_brand_mark_img( 54, true, true ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?>
+				</a>
+				<p class="dlc-footer__name"><?php echo esc_html( dlc_brand_name() ); ?></p>
+				<p class="dlc-footer__about">
+					آموزشگاه زبان انگلیسی در دورود، لرستان. کلاس‌های سطح‌بندی‌شده با تمرکز بر مکالمه،
+					برای کسانی که می‌خواهند انگلیسی را واقعاً حرف بزنند.
+				</p>
+				<p class="dlc-footer__motto"><?php echo esc_html( dlc_brand_motto() ); ?></p>
+			</div>
+
+			<div class="dlc-footer__aside">
+				<?php if ( $links ) : ?>
+					<nav class="dlc-footer__links" aria-label="لینک‌های پاورقی">
+						<?php foreach ( $links as $label => $url ) : ?>
+							<a href="<?php echo esc_url( $url ); ?>"><?php echo esc_html( $label ); ?></a>
+						<?php endforeach; ?>
+					</nav>
+				<?php endif; ?>
+
+				<?php if ( $cta ) : ?>
+					<div class="dlc-footer__card">
+						<p class="dlc-footer__card-title">تعیین سطح آنلاین</p>
+						<p class="dlc-footer__card-text">
+							در حدود دو دقیقه و با ۱۵ پرسش کوتاه، سطح تقریبی‌تان (A1 تا C1) مشخص می‌شود
+							و مسیر پیشنهادی همان‌جا نمایش داده می‌شود. <strong>کاملاً رایگان</strong> است،
+							بدون ثبت‌نام و بدون فرستادن هیچ اطلاعاتی.
+						</p>
+						<a class="dlc-footer__card-cta" href="<?php echo esc_url( $cta ); ?>">شروع تعیین سطح رایگان</a>
+					</div>
+				<?php endif; ?>
+			</div>
 		</div>
 	</div>
 	<?php

@@ -90,6 +90,11 @@ require_once DLC_CHILD_DIR . 'inc/blog.php';
 require_once DLC_CHILD_DIR . 'inc/brand.php';
 
 /**
+ * ناوبری: فهرست یک‌خطی و کشوی شیشه‌ای موبایل.
+ */
+require_once DLC_CHILD_DIR . 'inc/nav.php';
+
+/**
  * آزمون تعیین سطح آنلاین (شورت‌کد [dlc_level_test]).
  */
 require_once DLC_CHILD_DIR . 'inc/level-test.php';
