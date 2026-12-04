@@ -827,6 +827,14 @@ body.dlc-drawer-open {
 }
 
 /* ───────── کارت تعیین سطح، بالای پاورقی ───────── */
+/* اگر همین بلوک داخل محتوای برگه‌ها هم مانده باشد (نسخه‌ی قدیمی)، پنهان شود
+   تا فقط یک‌بار و بالای پاورقی دیده شود. */
+.entry-content .dlc-cta,
+.entry-content .dlc-levelcard,
+.entry-content .wp-block-group.dlc-cta {
+	display: none !important;
+}
+
 .dlc-levelcard {
 	background: #f2ece0;
 	padding: 2.2rem 1.25rem;

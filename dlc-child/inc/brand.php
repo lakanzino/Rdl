@@ -156,7 +156,7 @@ function dlc_brand_level_card() {
 		return;
 	}
 	?>
-	<section class="dlc-levelcard" aria-labelledby="dlc-levelcard-title">
+	<section class="dlc-levelcard dlc-levelcard--plain" aria-labelledby="dlc-levelcard-title">
 		<div class="dlc-levelcard__inner">
 			<div class="dlc-levelcard__text">
 				<p class="dlc-levelcard__eyebrow">تعیین سطح آنلاین</p>

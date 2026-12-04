@@ -21,7 +21,7 @@ const DLC_SEED_REV   = '_dlc_seed_rev';
  * نسخه‌ی محتوای اولیه. با بالا رفتن این عدد، راه‌اندازی یک‌بار به‌طور خودکار
  * در پیشخوان اجرا می‌شود (ساخت برگه‌های تازه و جایگزینی مواردی که rev بالاتر دارند).
  */
-const DLC_SEED_VERSION = '5';
+const DLC_SEED_VERSION = '6';
 
 /**
  * پالت رنگ سایت به ترتیب ۹ خانه‌ی پالت سراسری آسترا.
@@ -544,6 +544,20 @@ function dlc_setup_cleanup_defaults( &$log ) {
 }
 
 /**
+ * آیا «نمایش در موتورهای جستجو» روشن و ذخیره‌شده است؟
+ *
+ * get_option برای گزینه‌ی ذخیره‌نشده پیش‌فرض ۱ می‌دهد؛ پس فقط به مقدارش نمی‌شود
+ * اعتماد کرد و ردیف دیتابیس هم چک می‌شود.
+ */
+function dlc_setup_blog_public_on() {
+	global $wpdb;
+	$row = $wpdb->get_var( // phpcs:ignore WordPress.DB.DirectDatabaseQuery
+		$wpdb->prepare( "SELECT option_value FROM {$wpdb->options} WHERE option_name = %s LIMIT 1", 'blog_public' )
+	);
+	return null !== $row && (string) $row !== '0';
+}
+
+/**
  * مرحله‌ی ۲: صفحه‌ی نخست ثابت، برگه‌ی نوشته‌ها و فهرست اصلی.
  *
  * @param array $log گزارش.
@@ -631,8 +645,10 @@ function dlc_setup_site_identity( &$log ) {
 		$log[] = 'توضیح کوتاه سایت به شعار تازه تغییر کرد.';
 	}
 
-	// سایت باید برای موتورهای جستجو قابل دیدن باشد (نه حالت «در حال ساخت»).
-	if ( '0' === (string) get_option( 'blog_public' ) ) {
+	// سایت باید برای موتورهای جستجو قابل دیدن باشد. نکته: وقتی این گزینه هرگز ذخیره
+	// نشده باشد، get_option مقدار پیش‌فرض «1» را برمی‌گرداند؛ پس وجودِ خودِ ردیف در
+	// دیتابیس هم بررسی می‌شود تا حالت خاموش پشت پیش‌فرض پنهان نماند.
+	if ( ! dlc_setup_blog_public_on() ) {
 		update_option( 'blog_public', 1 );
 		$log[] = 'نمایش سایت به موتورهای جستجو فعال شد (robots و گوگل آزاد).';
 	}
