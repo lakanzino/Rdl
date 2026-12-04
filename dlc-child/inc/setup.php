@@ -21,7 +21,7 @@ const DLC_SEED_REV   = '_dlc_seed_rev';
  * نسخه‌ی محتوای اولیه. با بالا رفتن این عدد، راه‌اندازی یک‌بار به‌طور خودکار
  * در پیشخوان اجرا می‌شود (ساخت برگه‌های تازه و جایگزینی مواردی که rev بالاتر دارند).
  */
-const DLC_SEED_VERSION = '4';
+const DLC_SEED_VERSION = '5';
 
 /**
  * پالت رنگ سایت به ترتیب ۹ خانه‌ی پالت سراسری آسترا.
@@ -101,12 +101,13 @@ function dlc_setup_write_footer() {
  */
 function dlc_setup_items() {
 	return array(
-		'front'           => array( 'page', 'صفحه نخست', 'home', 'front', 2 ),
+		'front'           => array( 'page', 'صفحه نخست', 'home', 'front', 4 ),
 		'courses'         => array( 'page', 'دوره‌ها و برنامه‌ی آموزشی', 'courses', 'courses', 1 ),
 		'blog'            => array( 'page', 'مقالات', 'blog', '', 1 ),
-		'about'           => array( 'page', 'درباره ما', 'about', 'about', 3 ),
-		'contact'         => array( 'page', 'تماس با ما', 'contact', 'contact', 2 ),
-		'faq'             => array( 'page', 'پرسش‌های متداول', 'faq', 'faq', 1 ),
+		'about'           => array( 'page', 'درباره ما', 'about', 'about', 4 ),
+		'contact'         => array( 'page', 'تماس با ما', 'contact', 'contact', 3 ),
+		'faq'             => array( 'page', 'پرسش‌های متداول', 'faq', 'faq', 2 ),
+		'level-test'      => array( 'page', 'تعیین سطح آنلاین', 'level-test', 'level-test', 1 ),
 		'privacy'         => array( 'page', 'سیاست حفظ حریم خصوصی', 'privacy', 'privacy', 1 ),
 		'terms'           => array( 'page', 'قوانین و مقررات', 'terms', 'terms', 1 ),
 		// «post-start» در 1.4.0 بازنشسته شد (dlc_setup_retired).
@@ -523,6 +524,26 @@ function dlc_setup_default_category( &$log ) {
 }
 
 /**
+ * پاک‌سازی برگه‌های پیش‌فرض وردپرس: «برگه نمونه» و پیش‌نویس «سیاست حریم خصوصی».
+ * این‌ها در نقشه‌ی سایت و نتایج گوگل محتوای بی‌ارزش نشان می‌دهند.
+ *
+ * @param array $log گزارش.
+ */
+function dlc_setup_cleanup_defaults( &$log ) {
+	$sample = get_page_by_path( 'sample-page' );
+	if ( $sample instanceof WP_Post && 'trash' !== $sample->post_status && '' === (string) get_post_meta( $sample->ID, DLC_SEED_META, true ) ) {
+		wp_trash_post( $sample->ID );
+		$log[] = 'برگه‌ی پیش‌فرض «برگه نمونه» به زباله‌دان رفت.';
+	}
+
+	$draft = get_page_by_path( 'privacy-policy', OBJECT, 'page' );
+	if ( $draft instanceof WP_Post && 'draft' === $draft->post_status && '' === (string) get_post_meta( $draft->ID, DLC_SEED_META, true ) ) {
+		wp_trash_post( $draft->ID );
+		$log[] = 'پیش‌نویس پیش‌فرض «سیاست حریم خصوصی» پاک شد.';
+	}
+}
+
+/**
  * مرحله‌ی ۲: صفحه‌ی نخست ثابت، برگه‌ی نوشته‌ها و فهرست اصلی.
  *
  * @param array $log گزارش.
@@ -587,6 +608,131 @@ function dlc_setup_site_settings( &$log ) {
 }
 
 /**
+ * نام و توضیح سایت + بستن دیدگاه‌ها.
+ *
+ * نام سایت فقط وقتی عوض می‌شود که همان عنوان پیش‌فرض/غلط‌دار باشد تا تغییر
+ * احتمالی مدیر سایت بازنویسی نشود.
+ *
+ * @param array $log گزارش.
+ */
+function dlc_setup_site_identity( &$log ) {
+	$name    = (string) get_option( 'blogname' );
+	$tagline = (string) get_option( 'blogdescription' );
+
+	$bad_names = array( '', 'dlc languge center', 'dlc language center', 'My Blog', 'DLC' );
+	if ( in_array( strtolower( trim( $name ) ), array_map( 'strtolower', $bad_names ), true ) ) {
+		update_option( 'blogname', 'DLC Language Center' );
+		$log[] = 'نام سایت «DLC Language Center» شد.';
+	}
+
+	$old_tagline = 'آموزش رویایی زبان انگلیسی';
+	if ( '' === trim( $tagline ) || $old_tagline === trim( $tagline ) ) {
+		update_option( 'blogdescription', 'آموزشگاه زبان انگلیسی در دورود، لرستان — انگلیسی را مثل زبان مادری صحبت کن' );
+		$log[] = 'توضیح کوتاه سایت به شعار تازه تغییر کرد.';
+	}
+
+	// سایت باید برای موتورهای جستجو قابل دیدن باشد (نه حالت «در حال ساخت»).
+	if ( '0' === (string) get_option( 'blog_public' ) ) {
+		update_option( 'blog_public', 1 );
+		$log[] = 'نمایش سایت به موتورهای جستجو فعال شد (robots و گوگل آزاد).';
+	}
+
+	// دیدگاه‌ها بسته می‌شوند؛ تا وقتی مخاطب واقعی نداریم، فقط جای هرزنامه است.
+	if ( 'closed' !== get_option( 'default_comment_status' ) ) {
+		update_option( 'default_comment_status', 'closed' );
+		$log[] = 'وضعیت پیش‌فرض دیدگاه‌ها «بسته» شد.';
+	}
+	$posts = get_posts(
+		array(
+			'post_type'      => array( 'post', 'page' ),
+			'post_status'    => 'publish',
+			'numberposts'    => -1,
+			'fields'         => 'ids',
+			'suppress_filters' => true,
+		)
+	);
+	$changed = 0;
+	foreach ( $posts as $post_id ) {
+		if ( 'closed' !== get_post_field( 'comment_status', $post_id ) ) {
+			wp_update_post(
+				array(
+					'ID'             => $post_id,
+					'comment_status' => 'closed',
+				)
+			);
+			++$changed;
+		}
+	}
+	if ( $changed ) {
+		$log[] = 'دیدگاه‌ها روی ' . $changed . ' نوشته بسته شد.';
+	}
+}
+
+/**
+ * افزودن برگه‌ی تعیین سطح به فهرست اصلی، بلافاصله بعد از «دوره‌ها».
+ *
+ * @param array $log گزارش.
+ */
+function dlc_setup_menu_level_test( &$log ) {
+	$menu = wp_get_nav_menu_object( 'منوی اصلی DLC' );
+	$page = dlc_setup_find( 'level-test' );
+	$crs  = dlc_setup_find( 'courses' );
+	if ( ! $menu || ! $page || 'publish' !== get_post_status( $page ) ) {
+		return;
+	}
+	$menu_id = (int) $menu->term_id;
+	$items   = wp_get_nav_menu_items( $menu_id );
+	if ( ! $items ) {
+		return;
+	}
+	foreach ( $items as $item ) {
+		if ( (int) $item->object_id === (int) $page && 'page' === $item->object ) {
+			return;
+		}
+	}
+
+	$position = 0;
+	foreach ( $items as $item ) {
+		if ( $crs && (int) $item->object_id === (int) $crs ) {
+			$position = (int) $item->menu_order;
+			break;
+		}
+	}
+	$position = $position ? $position + 1 : count( $items ) + 1;
+
+	foreach ( $items as $item ) {
+		if ( (int) $item->menu_order >= $position ) {
+			wp_update_nav_menu_item(
+				$menu_id,
+				(int) $item->ID,
+				array(
+					'menu-item-object-id' => $item->object_id,
+					'menu-item-object'    => $item->object,
+					'menu-item-type'      => $item->type,
+					'menu-item-parent-id' => (int) $item->menu_item_parent,
+					'menu-item-position'  => (int) $item->menu_order + 1,
+					'menu-item-status'    => 'publish',
+					'menu-item-title'     => $item->title,
+				)
+			);
+		}
+	}
+
+	wp_update_nav_menu_item(
+		$menu_id,
+		0,
+		array(
+			'menu-item-object-id' => (int) $page,
+			'menu-item-object'    => 'page',
+			'menu-item-type'      => 'post_type',
+			'menu-item-position'  => $position,
+			'menu-item-status'    => 'publish',
+		)
+	);
+	$log[] = 'برگه‌ی «تعیین سطح آنلاین» به فهرست اصلی اضافه شد.';
+}
+
+/**
  * مرحله‌ی ۳: پالت رنگ و متن پاورقی در تنظیمات آسترا.
  *
  * @param array $log گزارش.
@@ -642,6 +788,9 @@ function dlc_setup_handle() {
 	}
 	if ( ! empty( $_POST['dlc_do_site'] ) ) {
 		dlc_setup_site_settings( $log );
+		dlc_setup_site_identity( $log );
+		dlc_setup_menu_level_test( $log );
+		dlc_setup_cleanup_defaults( $log );
 	}
 	if ( ! empty( $_POST['dlc_do_design'] ) ) {
 		dlc_setup_design( $log );
@@ -681,6 +830,10 @@ function dlc_setup_auto_run() {
 	if ( false === get_option( 'astra-color-palettes', false ) ) {
 		dlc_setup_design( $log );
 	}
+
+	dlc_setup_site_identity( $log );
+	dlc_setup_menu_level_test( $log );
+	dlc_setup_cleanup_defaults( $log );
 
 	set_transient( 'dlc_setup_auto_log', $log, DAY_IN_SECONDS );
 }
