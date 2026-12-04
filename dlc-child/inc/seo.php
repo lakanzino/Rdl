@@ -320,23 +320,18 @@ function dlc_seo_robots_txt( $output, $public ) {
 		$group[] = $line;
 	}
 
-	$lines = array_merge(
-		$group,
-		array(
-			'',
-			'# خزنده‌های اصلی: دسترسی کامل به محتوا',
-			'User-agent: Googlebot',
-			'Allow: /',
-			'',
-			'User-agent: Bingbot',
-			'Allow: /',
-			'',
-			'User-agent: YandexBot',
-			'Allow: /',
-			'',
-			'Sitemap: ' . home_url( '/wp-sitemap.xml' ),
-		)
-	);
+	// گروه‌های اختصاصی خزنده‌ها: روشن‌کردن صریح index برای صفحاتی که
+	// خطای «noindex detected» می‌دهند، بدون بستن مسیرهای مدیریتی.
+	$crawlers = array( 'Googlebot', 'Googlebot-Image', 'Bingbot', 'YandexBot' );
+	$lines    = $group;
+	foreach ( $crawlers as $bot ) {
+		$lines[] = '';
+		$lines[] = 'User-agent: ' . $bot;
+		$lines[] = 'Allow: /';
+		$lines[] = 'Disallow: /wp-admin/';
+	}
+	$lines[] = '';
+	$lines[] = 'Sitemap: ' . home_url( '/wp-sitemap.xml' );
 
 	return implode( "\n", $lines ) . "\n";
 }
@@ -348,6 +343,10 @@ add_filter( 'robots_txt', 'dlc_seo_robots_txt', 20, 2 );
  * @param array $robots دستورهای robots.
  */
 function dlc_seo_allow_index( $robots ) {
+	if ( ! empty( $robots['index'] ) && ! empty( $robots['follow'] ) && 2 === count( $robots ) ) {
+		// همین حالا index,follow است؛ دوباره‌نویسی لازم نیست.
+		return $robots;
+	}
 	if ( is_admin() || is_search() || is_404() ) {
 		// صفحه‌ی ۴۰۴ هم نباید در نتایج بیاید.
 		if ( is_404() ) {
@@ -365,6 +364,58 @@ function dlc_seo_allow_index( $robots ) {
 	return $robots;
 }
 add_filter( 'wp_robots', 'dlc_seo_allow_index', 20 );
+
+/**
+ * حذف کلیدواژه‌های منفی که آسترا یا افزونه‌ها روی صفحه می‌گذارند
+ * (مثل noindex روی برگه‌ی نخست). برای صفحه‌های عمومی فقط index,follow می‌ماند.
+ *
+ * @param array $robots دستورهای robots.
+ * @return array
+ */
+function dlc_seo_clean_keywords( $robots ) {
+	if ( is_admin() || is_404() || is_search() ) {
+		return $robots;
+	}
+	if ( ! ( is_singular() || is_front_page() || is_home() || is_archive() ) ) {
+		return $robots;
+	}
+	unset(
+		$robots['noindex'],
+		$robots['nofollow'],
+		$robots['noarchive'],
+		$robots['noimageindex'],
+		$robots['nosnippet'],
+		$robots['notranslate'],
+		$robots['max-snippet'],
+		$robots['max-image-preview'],
+		$robots['max-video-preview']
+	);
+	$robots['index']  = true;
+	$robots['follow'] = true;
+	return $robots;
+}
+add_filter( 'wp_robots', 'dlc_seo_clean_keywords', 21 );
+
+/**
+ * پیام کوتاه در پیشخوان اگر «نمایش در موتورهای جستجو» خاموش باشد.
+ *
+ * این پیام به‌جای حدس زدن، دلیل واقعی noindex را نشان می‌دهد؛ بیشتر سایت‌هایی
+ * که در ابزارها «noindex» می‌بینند، همین تیک را خاموش دارند یا ردیف
+ * blog_public در دیتابیس‌شان صفر است.
+ */
+function dlc_seo_index_notice() {
+	if ( ! current_user_can( 'manage_options' ) ) {
+		return;
+	}
+	if ( ! function_exists( 'dlc_setup_blog_public_on' ) || dlc_setup_blog_public_on() ) {
+		return;
+	}
+	echo '<div class="notice notice-warning"><p><strong>سایت برای موتورهای جستجو بسته است.</strong> ';
+	echo 'تنظیمات ← خواندن ← تیک «تشویق موتورهای جستجو به ایندکس این سایت» را روشن و ذخیره کنید، یا از ';
+	echo '<a href="' . esc_url( admin_url( 'themes.php?page=' . DLC_SETUP_PAGE ) ) . '">راه‌اندازی DLC</a> دکمه‌ی راه‌اندازی را بزنید ';
+	echo '(این کار تیک را خودکار روشن می‌کند).</p></div>';
+}
+add_action( 'admin_notices', 'dlc_seo_index_notice' );
 
 /**
  * نقشه‌ی راهنما (breadcrumb) بالای محتوای برگه‌ها و مقاله‌ها.
