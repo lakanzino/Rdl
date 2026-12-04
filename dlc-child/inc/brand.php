@@ -146,11 +146,45 @@ function dlc_brand_footer_links() {
 }
 
 /**
- * پاورقی مینیمال و تیره: نشان، معرفی کوتاه، لینک‌های ضروری و کارت تعیین سطح.
+ * کارت تعیین سطح، بالای پاورقی (جای بخش «اولین قدم» صفحه‌ی نخست).
+ *
+ * در همه‌ی صفحات می‌آید تا مسیر اصلی سایت همیشه یک کلیک فاصله داشته باشد.
+ */
+function dlc_brand_level_card() {
+	$level = function_exists( 'dlc_setup_find' ) ? dlc_setup_find( 'level-test' ) : 0;
+	if ( ! $level || 'publish' !== get_post_status( $level ) ) {
+		return;
+	}
+	?>
+	<section class="dlc-levelcard" aria-labelledby="dlc-levelcard-title">
+		<div class="dlc-levelcard__inner">
+			<div class="dlc-levelcard__text">
+				<p class="dlc-levelcard__eyebrow">تعیین سطح آنلاین</p>
+				<h2 class="dlc-levelcard__title" id="dlc-levelcard-title">اولین قدم را امروز بردار</h2>
+				<p class="dlc-levelcard__desc">
+					۱۵ پرسش کوتاه، حدود دو دقیقه. در پایان سطح تقریبی‌تان (A1 تا C1) با یک توضیح روشن
+					و سه قدم پیشنهادی نمایش داده می‌شود.
+				</p>
+				<ul class="dlc-levelcard__facts">
+					<li><strong>کاملاً رایگان</strong> — بدون پرداخت و بدون ثبت‌نام</li>
+					<li>هیچ اطلاعاتی از شما فرستاده نمی‌شود</li>
+					<li>نتیجه همان لحظه، بدون انتظار</li>
+				</ul>
+			</div>
+			<div class="dlc-levelcard__action">
+				<a class="dlc-levelcard__cta" href="<?php echo esc_url( get_permalink( $level ) ); ?>">شروع تعیین سطح رایگان</a>
+				<p class="dlc-levelcard__note">اگر شک کردید، راهنمای هر پرسش کنارتان است.</p>
+			</div>
+		</div>
+	</section>
+	<?php
+}
+add_action( 'astra_footer_before', 'dlc_brand_level_card' );
+
+/**
+ * پاورقی مینیمال و تیره: نشان، معرفی کوتاه و لینک‌های ضروری.
  */
 function dlc_brand_footer_block() {
-	$level = function_exists( 'dlc_setup_find' ) ? dlc_setup_find( 'level-test' ) : 0;
-	$cta   = $level && 'publish' === get_post_status( $level ) ? get_permalink( $level ) : '';
 	$links = dlc_brand_footer_links();
 	?>
 	<div class="dlc-footer">
@@ -176,17 +210,6 @@ function dlc_brand_footer_block() {
 					</nav>
 				<?php endif; ?>
 
-				<?php if ( $cta ) : ?>
-					<div class="dlc-footer__card">
-						<p class="dlc-footer__card-title">تعیین سطح آنلاین</p>
-						<p class="dlc-footer__card-text">
-							در حدود دو دقیقه و با ۱۵ پرسش کوتاه، سطح تقریبی‌تان (A1 تا C1) مشخص می‌شود
-							و مسیر پیشنهادی همان‌جا نمایش داده می‌شود. <strong>کاملاً رایگان</strong> است،
-							بدون ثبت‌نام و بدون فرستادن هیچ اطلاعاتی.
-						</p>
-						<a class="dlc-footer__card-cta" href="<?php echo esc_url( $cta ); ?>">شروع تعیین سطح رایگان</a>
-					</div>
-				<?php endif; ?>
 			</div>
 		</div>
 	</div>
