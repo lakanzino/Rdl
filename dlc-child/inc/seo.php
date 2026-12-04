@@ -385,16 +385,86 @@ function dlc_seo_clean_keywords( $robots ) {
 		$robots['noarchive'],
 		$robots['noimageindex'],
 		$robots['nosnippet'],
-		$robots['notranslate'],
-		$robots['max-snippet'],
-		$robots['max-image-preview'],
-		$robots['max-video-preview']
+		$robots['notranslate']
 	);
+	// پیش‌نمایش بزرگ تصویر در نتایج گوگل بماند؛ فقط دستورهای «نباش» پاک می‌شوند.
+	if ( empty( $robots['max-image-preview'] ) ) {
+		$robots['max-image-preview'] = 'large';
+	}
 	$robots['index']  = true;
 	$robots['follow'] = true;
 	return $robots;
 }
 add_filter( 'wp_robots', 'dlc_seo_clean_keywords', 21 );
+
+/**
+ * همان اصلاح برای متای robots خودِ رنک‌مث و یواست.
+ *
+ * این افزونه‌ها متای robots را با فیلتر خودشان و خارج از `wp_robots` چاپ می‌کنند؛
+ * پس فیلتر وردپرس روی آن‌ها اثری ندارد و باید فیلتر اختصاصی خودشان را هم بگیریم.
+ * رنک‌مث مقدارها را به شکل `$robots['index'] = 'noindex'` نگه می‌دارد.
+ *
+ * @param array $robots دستورهای robots.
+ * @return array
+ */
+function dlc_seo_plugin_robots( $robots ) {
+	if ( ! is_array( $robots ) ) {
+		return $robots;
+	}
+	if ( is_admin() || is_404() || is_search() || is_preview() ) {
+		return $robots;
+	}
+	if ( ! ( is_singular() || is_front_page() || is_home() || is_archive() ) ) {
+		return $robots;
+	}
+	foreach ( array_keys( $robots ) as $key ) {
+		if ( in_array( (string) $robots[ $key ], array( 'noindex', 'nofollow', 'noarchive', 'noimageindex' ), true ) ) {
+			unset( $robots[ $key ] );
+		}
+	}
+	unset( $robots['noindex'], $robots['nofollow'], $robots['noarchive'], $robots['noimageindex'] );
+	// max-image-preview را دست نمی‌زنیم؛ رنک‌مث خودش بعد از این فیلتر
+	// `max-image-preview:large` را در قالب درست اضافه می‌کند.
+	$robots['index']  = 'index';
+	$robots['follow'] = 'follow';
+	return $robots;
+}
+add_filter( 'rank_math/frontend/robots', 'dlc_seo_plugin_robots', 99 );
+
+/**
+ * همان اصلاح برای یواست؛ ساختار آرایه‌اش فهرستی است نه کلید‑مقدار
+ * (مثل array( 'noindex', 'follow' )).
+ *
+ * @param array $robots دستورهای robots.
+ * @return array
+ */
+function dlc_seo_yoast_robots( $robots ) {
+	if ( ! is_array( $robots ) ) {
+		return $robots;
+	}
+	if ( is_admin() || is_404() || is_search() || is_preview() ) {
+		return $robots;
+	}
+	if ( ! ( is_singular() || is_front_page() || is_home() || is_archive() ) ) {
+		return $robots;
+	}
+	$clean = array();
+	foreach ( $robots as $key => $value ) {
+		$name = is_string( $value ) ? strtolower( $value ) : strtolower( (string) $key );
+		if ( in_array( $name, array( 'noindex', 'nofollow', 'noarchive', 'noimageindex', 'nosnippet' ), true ) ) {
+			continue;
+		}
+		$clean[] = $value;
+	}
+	if ( ! in_array( 'index', $clean, true ) ) {
+		$clean[] = 'index';
+	}
+	if ( ! in_array( 'follow', $clean, true ) ) {
+		$clean[] = 'follow';
+	}
+	return array_values( array_unique( $clean ) );
+}
+add_filter( 'wpseo_robots_array', 'dlc_seo_yoast_robots', 99 );
 
 /**
  * پیام کوتاه در پیشخوان اگر «نمایش در موتورهای جستجو» خاموش باشد.
@@ -407,7 +477,7 @@ function dlc_seo_index_notice() {
 	if ( ! current_user_can( 'manage_options' ) ) {
 		return;
 	}
-	if ( ! function_exists( 'dlc_setup_blog_public_on' ) || dlc_setup_blog_public_on() ) {
+	if ( ! function_exists( 'dlc_setup_blog_public_off' ) || ! dlc_setup_blog_public_off() ) {
 		return;
 	}
 	echo '<div class="notice notice-warning"><p><strong>سایت برای موتورهای جستجو بسته است.</strong> ';
@@ -416,6 +486,69 @@ function dlc_seo_index_notice() {
 	echo '(این کار تیک را خودکار روشن می‌کند).</p></div>';
 }
 add_action( 'admin_notices', 'dlc_seo_index_notice' );
+
+/**
+ * پاک‌کردن هشدار اشتباهِ رنک‌مث: «سایت روی No Index است».
+ *
+ * ریشه‌ی مشکل در خودِ افزونه است: کلاس Watcher این هشدار را به
+ * `update_option_blog_public` وصل کرده و مقدارش را «مقدار قبلی» گزینه می‌گیرد
+ * (اکشن‌های update_option_* اول آرگومان قدیمی را می‌فرستند). نتیجه:
+ *   – با روشن‌کردن تیک (تغییر ۰ به ۱) هشدار پاک می‌شود؛
+ *   – با هر بار ذخیره‌ی صفحه‌ی «تنظیمات ← خواندن» در حالتی که تیک از قبل
+ *     روشن است (قدیمی = ۱) هشدار noindex دوباره ساخته می‌شود.
+ * یعنی دقیقاً همان چیزی که کاربر می‌بیند: تیک عدم ایندکس خاموش است، ولی
+ * پیام «سایت ایندکس نمی‌شود» بالای پیشخوان نشسته و با هر ذخیره برمی‌گردد.
+ *
+ * راه‌حل: تا وقتی `blog_public` واقعاً روشن است، این هشدار را هم از حافظه‌ی
+ * افزونه (تا همین صفحه هم آن را نشان ندهد) و هم از گزینه‌ی ذخیره‌شده حذف
+ * می‌کنیم — بعد از نوشتن رنک‌مث، در انتهای درخواست.
+ */
+function dlc_seo_clear_stale_index_notice() {
+	// فقط وقتی سایت واقعاً بسته است، جای این هشدار است؛ در غیر این صورت کهنه است.
+	if ( ! function_exists( 'dlc_setup_blog_public_off' ) || dlc_setup_blog_public_off() ) {
+		return;
+	}
+
+	// ۱) حافظه‌ی افزونه (اگر در این درخواست بارگذاری شده باشد).
+	if ( function_exists( 'rank_math' ) ) {
+		$rank_math = rank_math();
+		if ( is_object( $rank_math ) && isset( $rank_math->notification ) && is_object( $rank_math->notification ) ) {
+			$rank_math->notification->remove_by_id( 'search_engine_visibility' );
+		}
+	}
+
+	// ۲) گزینه‌ی ذخیره‌شده تا در درخواست بعدی هم برنگردد.
+	$stored = get_option( 'rank_math_notifications' );
+	if ( ! is_array( $stored ) || ! $stored ) {
+		return;
+	}
+	$kept = array();
+	foreach ( $stored as $row ) {
+		$id = isset( $row['options']['id'] ) ? (string) $row['options']['id'] : '';
+		if ( 'search_engine_visibility' === $id ) {
+			continue;
+		}
+		$kept[] = $row;
+	}
+	if ( count( $kept ) === count( $stored ) ) {
+		return;
+	}
+	// احتمال حلقه‌ی بازگشتی صفر نیست؛ فقط یک بار در هر درخواست بنویس.
+	static $written = false;
+	if ( $written ) {
+		return;
+	}
+	$written = true;
+	if ( $kept ) {
+		update_option( 'rank_math_notifications', $kept );
+	} else {
+		delete_option( 'rank_math_notifications' );
+	}
+}
+
+// پیش از نمایش اعلان‌ها (تا خودِ همین صفحه پاک شود) و بعد از ذخیره‌سازی رنک‌مث.
+add_action( 'admin_init', 'dlc_seo_clear_stale_index_notice', 20 );
+add_action( 'shutdown', 'dlc_seo_clear_stale_index_notice', 20 );
 
 /**
  * نقشه‌ی راهنما (breadcrumb) بالای محتوای برگه‌ها و مقاله‌ها.
