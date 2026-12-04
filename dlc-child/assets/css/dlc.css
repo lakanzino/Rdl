@@ -1066,9 +1066,12 @@ body.dlc-drawer-open {
 	text-decoration: underline;
 }
 
-/* نوار پایانی پاورقی: تیره و بدون جعبه‌ی سفید */
+/* نوار پایانی پاورقی: تیره و بدون جعبه‌ی سفید
+   (انتخابگر آسترا با data-section وزن بیشتری دارد؛ همان را هدف می‌گیریم) */
 .site-below-footer-wrap,
-footer .site-below-footer-wrap {
+footer .site-below-footer-wrap,
+.site-below-footer-wrap[data-section="section-below-footer-builder"],
+footer .site-below-footer-wrap[data-section="section-below-footer-builder"] {
 	background: #080b11;
 	border-top: 1px solid rgba(250, 246, 238, 0.08);
 	padding: 0.9rem 1.25rem;
