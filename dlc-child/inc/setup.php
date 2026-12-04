@@ -541,20 +541,161 @@ function dlc_setup_cleanup_defaults( &$log ) {
 		wp_trash_post( $draft->ID );
 		$log[] = 'پیش‌نویس پیش‌فرض «سیاست حریم خصوصی» پاک شد.';
 	}
+
+	if ( dlc_setup_strip_retired_cta( $log ) ) {
+		$log[] = 'بخش آبی «اولین قدم را امروز بردار» از محتوای صفحه‌ی نخست حذف شد.';
+	}
 }
 
 /**
- * آیا «نمایش در موتورهای جستجو» روشن و ذخیره‌شده است؟
+ * حذف بخش آبی «اولین قدم را امروز بردار» از محتوای ذخیره‌شده‌ی صفحه‌ی نخست.
  *
- * get_option برای گزینه‌ی ذخیره‌نشده پیش‌فرض ۱ می‌دهد؛ پس فقط به مقدارش نمی‌شود
- * اعتماد کرد و ردیف دیتابیس هم چک می‌شود.
+ * چرا لازم است: بلوک‌های گوتنبرگ هنگام تازه‌سازی محتوا با نسخه‌ی جدید ادغام
+ * می‌شوند و بلوک‌های حذف‌شده گاهی در دیتابیس باقی می‌مانند؛ نتیجه این می‌شود که
+ * بخش آبی با آن‌که از فایل محتوا حذف شده، روی سایت دیده می‌شود. این تابع فقط
+ * بلوک سطح‌اولی را برمی‌دارد که سرتیتر «اولین قدم را امروز بردار» دارد و دکمه‌ی
+ * «تعیین سطح رایگان» یا کلاس dlc-cta هم داخلش هست؛ بقیه‌ی صفحه دست‌نخورده می‌ماند.
+ *
+ * نکته: عمداً از parse_blocks/serialize_blocks استفاده نمی‌شود؛ آن رفت‌وبرگشت
+ * می‌تواند قالب‌بندی کل برگه را بازنویسی کند. اینجا فقط محدوده‌ی همان بلوک از
+ * متن حذف می‌شود.
+ *
+ * @param array $log گزارش.
+ * @return bool آیا چیزی حذف شد.
  */
-function dlc_setup_blog_public_on() {
+function dlc_setup_strip_retired_cta( &$log ) {
+	$front = dlc_setup_find( 'front' );
+	if ( ! $front ) {
+		return false;
+	}
+	$content = (string) get_post_field( 'post_content', $front, 'raw' );
+	if ( '' === $content || false === strpos( $content, 'اولین قدم را امروز بردار' ) ) {
+		return false;
+	}
+	if ( false === strpos( $content, '<!-- wp:' ) ) {
+		return false;
+	}
+
+	$removals = dlc_setup_retired_cta_ranges( $content );
+	if ( ! $removals ) {
+		return false;
+	}
+
+	// از انتها به ابتدا حذف می‌کنیم تا جای محدوده‌های قبلی جابه‌جا نشود.
+	$clean = $content;
+	foreach ( array_reverse( $removals ) as $range ) {
+		$clean = substr( $clean, 0, $range[0] ) . substr( $clean, $range[1] );
+	}
+	$clean = trim( $clean );
+	if ( '' === $clean ) {
+		return false;
+	}
+
+	$result = wp_update_post(
+		wp_slash(
+			array(
+				'ID'           => $front,
+				'post_content' => $clean,
+			)
+		),
+		true
+	);
+	if ( is_wp_error( $result ) ) {
+		$log[] = 'خطا در حذف بخش آبی صفحه‌ی نخست: ' . $result->get_error_message();
+		return false;
+	}
+	return true;
+}
+
+/**
+ * محدوده‌های بلوک‌های بازنشسته داخل متن محتوا.
+ *
+ * @param string $content محتوای بلوکی.
+ * @return array فهرست [شروع، پایان).
+ */
+function dlc_setup_retired_cta_ranges( $content ) {
+	$ranges = array();
+	$depth  = 0;
+	$open   = 0;
+	$pos    = 0;
+
+	while ( preg_match( '/<!--\s*(\/?)wp:([a-z0-9\/-]+)[^>]*?(\/?)-->/i', $content, $m, PREG_OFFSET_CAPTURE, $pos ) ) {
+		$tag_start = (int) $m[0][1];
+		$tag       = (string) $m[0][0];
+		$tag_end   = $tag_start + strlen( $tag );
+		$closing   = '/' === $m[1][0];
+		$self      = '/' === trim( (string) $m[3][0] );
+
+		if ( $closing ) {
+			$depth = max( 0, $depth - 1 );
+			if ( 0 === $depth ) {
+				$block = substr( $content, $open, $tag_end - $open );
+				if ( dlc_setup_text_is_retired_cta( $block ) ) {
+					$ranges[] = array( $open, $tag_end );
+				}
+			}
+		} elseif ( ! $self ) {
+			if ( 0 === $depth ) {
+				$open = $tag_start;
+			}
+			$depth++;
+		}
+
+		$pos = $tag_end;
+		if ( $pos >= strlen( $content ) ) {
+			break;
+		}
+	}
+
+	return $ranges;
+}
+
+/**
+ * آیا متن یک بلوک همان بخش بازنشسته‌ی آبی است؟
+ *
+ * @param string $block متن بلوک.
+ * @return bool
+ */
+function dlc_setup_text_is_retired_cta( $block ) {
+	if ( false === strpos( $block, 'اولین قدم را امروز بردار' ) ) {
+		return false;
+	}
+	return false !== strpos( $block, 'تعیین سطح رایگان' ) || false !== strpos( $block, 'dlc-cta' );
+}
+
+
+/**
+ * ردیف خام `blog_public` در دیتابیس (null یعنی هرگز ذخیره نشده).
+ *
+ * get_option برای گزینه‌ی ذخیره‌نشده پیش‌فرض ۱ می‌دهد؛ پس برای فهمیدن این‌که
+ * واقعاً «خاموش» شده یا نه، خودِ ردیف لازم است.
+ *
+ * @return string|null
+ */
+function dlc_setup_blog_public_row() {
 	global $wpdb;
 	$row = $wpdb->get_var( // phpcs:ignore WordPress.DB.DirectDatabaseQuery
 		$wpdb->prepare( "SELECT option_value FROM {$wpdb->options} WHERE option_name = %s LIMIT 1", 'blog_public' )
 	);
-	return null !== $row && (string) $row !== '0';
+	return null === $row ? null : (string) $row;
+}
+
+/**
+ * آیا سایت واقعاً برای موتورهای جستجو بسته شده است؟
+ *
+ * فقط وقتی «بسته» است که ردیف ذخیره شده و مقدارش صفر باشد. اگر ردیف نباشد،
+ * وردپرس رفتار پیش‌فرضِ «باز» دارد؛ بنابراین هشدار دادن در آن حالت اشتباه است
+ * (همان اشتباهی که باعث می‌شود کاربر پیام noindex ببیند در حالی که تیک خاموش است).
+ */
+function dlc_setup_blog_public_off() {
+	return '0' === dlc_setup_blog_public_row();
+}
+
+/**
+ * آیا سایت برای موتورهای جستجو باز است؟
+ */
+function dlc_setup_blog_public_on() {
+	return ! dlc_setup_blog_public_off();
 }
 
 /**
@@ -645,12 +786,15 @@ function dlc_setup_site_identity( &$log ) {
 		$log[] = 'توضیح کوتاه سایت به شعار تازه تغییر کرد.';
 	}
 
-	// سایت باید برای موتورهای جستجو قابل دیدن باشد. نکته: وقتی این گزینه هرگز ذخیره
-	// نشده باشد، get_option مقدار پیش‌فرض «1» را برمی‌گرداند؛ پس وجودِ خودِ ردیف در
-	// دیتابیس هم بررسی می‌شود تا حالت خاموش پشت پیش‌فرض پنهان نماند.
-	if ( ! dlc_setup_blog_public_on() ) {
+	// سایت باید برای موتورهای جستجو قابل دیدن باشد. ردیف گزینه یک‌بار صریح
+	// نوشته می‌شود تا افزونه‌های سئو (که خودشان get_option را می‌خوانند) هم
+	// همان «باز» را ببینند و هشدار noindex نسازند.
+	$public_row = dlc_setup_blog_public_row();
+	if ( '1' !== $public_row ) {
 		update_option( 'blog_public', 1 );
-		$log[] = 'نمایش سایت به موتورهای جستجو فعال شد (robots و گوگل آزاد).';
+		$log[] = '0' === $public_row
+			? 'نمایش سایت به موتورهای جستجو فعال شد (robots و گوگل آزاد).'
+			: 'گزینه‌ی نمایش در موتورهای جستجو صریحاً «باز» ثبت شد.';
 	}
 
 	// دیدگاه‌ها بسته می‌شوند؛ تا وقتی مخاطب واقعی نداریم، فقط جای هرزنامه است.
