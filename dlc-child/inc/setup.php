@@ -101,7 +101,7 @@ function dlc_setup_write_footer() {
  */
 function dlc_setup_items() {
 	return array(
-		'front'           => array( 'page', 'صفحه نخست', 'home', 'front', 5 ),
+		'front'           => array( 'page', 'صفحه نخست', 'home', 'front', 6 ),
 		'courses'         => array( 'page', 'دوره‌ها و برنامه‌ی آموزشی', 'courses', 'courses', 1 ),
 		'blog'            => array( 'page', 'مقالات', 'blog', '', 1 ),
 		'about'           => array( 'page', 'درباره ما', 'about', 'about', 4 ),

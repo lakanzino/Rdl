@@ -97,14 +97,8 @@ docs['front'] = [
     B('core/latest-posts', { postsToShow: 3, postLayout: 'grid', columns: 3, displayPostContent: true, excerptLength: 22, displayPostDate: true, className: 'dlc-posts' }),
   ]),
 
-  section({ className: 'dlc-cta dlc-center', backgroundColor: 'ast-global-color-0', textColor: 'ast-global-color-4' }, [
-    h(2, 'اولین قدم را امروز بردار', { textColor: 'ast-global-color-4' }),
-    p('سطح‌تان را رایگان بسنجید و بعد با خیال راحت انتخاب کنید. هر سطحی که باشید، برنامه‌ی خودش را داریم.', { className: 'dlc-lead' }),
-    btns([
-      btn('تعیین سطح رایگان', '{{url:level-test}}', 'is-style-dlc-accent'),
-      btn('تماس با ما', '{{url:contact}}', 'is-style-outline'),
-    ]),
-  ]),
+  /* بخش آبی «اولین قدم را امروز بردار» بازنشسته شد؛ همان محتوا در کارت
+     تعیین سطح بالای پاورقی (brand.php) هست. دوباره اضافه نکنید. */
 ];
 
 /* ───────────── دوره‌ها و برنامه‌ی آموزشی ───────────── */
