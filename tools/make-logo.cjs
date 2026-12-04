@@ -67,30 +67,9 @@ async function main() {
       .toFile(path.join(OUT, name));
   }
 
-  // ۴) تصویر اشتراک‌گذاری پیش‌فرض (۱۲۰۰×۶۳۰)
-  const ogMark = await sharp(mark).resize({ height: 430 }).png().toBuffer();
-  const headline = Buffer.from(
-    `<svg width="1200" height="630" xmlns="http://www.w3.org/2000/svg">
-      <rect width="1200" height="630" fill="#14243A"/>
-      <rect x="0" y="0" width="1200" height="8" fill="#C8452F"/>
-    </svg>`
-  );
-  await sharp(headline)
-    .composite([
-      { input: ogMark, left: 800, top: 100 },
-      {
-        input: Buffer.from(
-          `<svg width="760" height="630" xmlns="http://www.w3.org/2000/svg">
-            <text x="70" y="250" fill="#FAF6EE" font-family="Vazirmatn, Tahoma, sans-serif" font-size="58" font-weight="700" direction="rtl">آموزشگاه زبان انگلیسی</text>
-            <text x="70" y="340" fill="#E4DCCB" font-family="Vazirmatn, Tahoma, sans-serif" font-size="42" direction="rtl">DLC — دورود، لرستان</text>
-            <text x="70" y="470" fill="#C8452F" font-family="Courier Prime, monospace" font-size="34">Learn. Communicate. Grow.</text>
-          </svg>`
-        ),
-        left: 0, top: 0,
-      },
-    ])
-    .jpeg({ quality: 88, mozjpeg: true })
-    .toFile(path.join(OUT, 'og-default.jpg'));
+  // ۴) تصویر اشتراک‌گذاری پیش‌فرض: tools/make-og.sh از tools/og-template.html
+  //    با Chromium رندر می‌شود؛ resvg جهت RTL را نادیده می‌گیرد و متن فارسی را
+  //    از لبه می‌بُرد، پس این تصویر اینجا ساخته نمی‌شود.
 
   for (const f of fs.readdirSync(OUT).filter((n) => /^(logo|icon|apple|favicon|og-)/.test(n))) {
     console.log(f, Math.round(fs.statSync(path.join(OUT, f)).size / 1024) + 'KB');
