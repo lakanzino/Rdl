@@ -614,39 +614,45 @@ function dlc_setup_strip_retired_cta( &$log ) {
  * @return array فهرست [شروع، پایان).
  */
 function dlc_setup_retired_cta_ranges( $content ) {
-	$ranges = array();
-	$depth  = 0;
-	$open   = 0;
-	$pos    = 0;
+	$found = array();
+	$stack = array();
+	$pos   = 0;
+	$len   = strlen( $content );
 
-	while ( preg_match( '/<!--\s*(\/?)wp:([a-z0-9\/-]+)[^>]*?(\/?)-->/i', $content, $m, PREG_OFFSET_CAPTURE, $pos ) ) {
-		$tag_start = (int) $m[0][1];
-		$tag       = (string) $m[0][0];
-		$tag_end   = $tag_start + strlen( $tag );
-		$closing   = '/' === $m[1][0];
-		$self      = '/' === trim( (string) $m[3][0] );
+	while ( $pos < $len && preg_match( '/<!--\s*(\/?)wp:([a-z0-9\/-]+)[^>]*?(\/?)-->/i', $content, $m, PREG_OFFSET_CAPTURE, $pos ) ) {
+		$start   = (int) $m[0][1];
+		$tag     = (string) $m[0][0];
+		$end     = $start + strlen( $tag );
+		$closing = '/' === $m[1][0];
+		$self    = '/' === trim( (string) $m[3][0] );
 
 		if ( $closing ) {
-			$depth = max( 0, $depth - 1 );
-			if ( 0 === $depth ) {
-				$block = substr( $content, $open, $tag_end - $open );
-				if ( dlc_setup_text_is_retired_cta( $block ) ) {
-					$ranges[] = array( $open, $tag_end );
-				}
+			$open = array_pop( $stack );
+			if ( null !== $open && dlc_setup_text_is_retired_cta( substr( $content, $open, $end - $open ) ) ) {
+				$found[] = array( $open, $end );
 			}
 		} elseif ( ! $self ) {
-			if ( 0 === $depth ) {
-				$open = $tag_start;
-			}
-			$depth++;
+			$stack[] = $start;
 		}
 
-		$pos = $tag_end;
-		if ( $pos >= strlen( $content ) ) {
-			break;
-		}
+		$pos = $end;
 	}
 
+	// کوچک‌ترین بلوکی که هر دو نشانه را دارد همان بخش آبی است؛ اگر بلوک
+	// بزرگ‌تری هم همین دو نشانه را در خود داشته باشد، نباید کل صفحه حذف شود.
+	$ranges = array();
+	foreach ( $found as $range ) {
+		$outer = false;
+		foreach ( $found as $other ) {
+			if ( $other[0] > $range[0] && $other[1] < $range[1] ) {
+				$outer = true;
+				break;
+			}
+		}
+		if ( ! $outer ) {
+			$ranges[] = $range;
+		}
+	}
 	return $ranges;
 }
 

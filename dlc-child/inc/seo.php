@@ -430,7 +430,41 @@ function dlc_seo_plugin_robots( $robots ) {
 	return $robots;
 }
 add_filter( 'rank_math/frontend/robots', 'dlc_seo_plugin_robots', 99 );
-add_filter( 'wpseo_robots_array', 'dlc_seo_plugin_robots', 99 );
+
+/**
+ * همان اصلاح برای یواست؛ ساختار آرایه‌اش فهرستی است نه کلید‑مقدار
+ * (مثل array( 'noindex', 'follow' )).
+ *
+ * @param array $robots دستورهای robots.
+ * @return array
+ */
+function dlc_seo_yoast_robots( $robots ) {
+	if ( ! is_array( $robots ) ) {
+		return $robots;
+	}
+	if ( is_admin() || is_404() || is_search() || is_preview() ) {
+		return $robots;
+	}
+	if ( ! ( is_singular() || is_front_page() || is_home() || is_archive() ) ) {
+		return $robots;
+	}
+	$clean = array();
+	foreach ( $robots as $key => $value ) {
+		$name = is_string( $value ) ? strtolower( $value ) : strtolower( (string) $key );
+		if ( in_array( $name, array( 'noindex', 'nofollow', 'noarchive', 'noimageindex', 'nosnippet' ), true ) ) {
+			continue;
+		}
+		$clean[] = $value;
+	}
+	if ( ! in_array( 'index', $clean, true ) ) {
+		$clean[] = 'index';
+	}
+	if ( ! in_array( 'follow', $clean, true ) ) {
+		$clean[] = 'follow';
+	}
+	return array_values( array_unique( $clean ) );
+}
+add_filter( 'wpseo_robots_array', 'dlc_seo_yoast_robots', 99 );
 
 /**
  * پیام کوتاه در پیشخوان اگر «نمایش در موتورهای جستجو» خاموش باشد.
