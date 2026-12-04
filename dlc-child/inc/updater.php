@@ -24,7 +24,7 @@ const DLC_UPDATER_PAGE  = 'dlc-child-update';
 /**
  * تنظیمات اتصال به گیت‌هاب.
  *
- * @return array{repo:string,branch:string,path:string,token:string}
+ * @return array{repo:string,branch:string,path:string,token:string,auto:bool}
  */
 function dlc_updater_config() {
 	return array(
@@ -32,6 +32,7 @@ function dlc_updater_config() {
 		'branch' => trim( defined( 'DLC_GITHUB_BRANCH' ) ? (string) DLC_GITHUB_BRANCH : 'main' ),
 		'path'   => trim( defined( 'DLC_GITHUB_PATH' ) ? (string) DLC_GITHUB_PATH : 'dlc-child', "/ \t" ),
 		'token'  => trim( defined( 'DLC_GITHUB_TOKEN' ) ? (string) DLC_GITHUB_TOKEN : '' ),
+		'auto'   => ! ( defined( 'DLC_AUTO_UPDATE' ) && false === DLC_AUTO_UPDATE ),
 	);
 }
 
@@ -205,6 +206,184 @@ function dlc_updater_inject( $transient ) {
 add_filter( 'site_transient_update_themes', 'dlc_updater_inject' );
 
 /**
+ * نصب خودکار نسخه‌ی تازه، بدون کلیک در پیشخوان.
+ *
+ * وردپرس به‌طور پیش‌فرض قالب‌های شخصی (نه از مخزن وردپرس) را خودکار به‌روز نمی‌کند؛
+ * این تابع همان کار را انجام می‌دهد: بسته را می‌گیرد، بررسی می‌کند و قالب را
+ * جای‌گزین می‌کند. نسخه‌ی قبلی در «قالب‌های نصب‌شده» با پسوند -backup می‌ماند.
+ *
+ * @param bool $force نادیده گرفتن کش نسخه.
+ * @return array{ok:bool,message:string,from:string,to:string}
+ */
+function dlc_updater_auto_install( $force = false ) {
+	$out = array( 'ok' => false, 'message' => '', 'from' => dlc_updater_installed_version(), 'to' => '' );
+
+	$c = dlc_updater_config();
+	if ( ! $c['auto'] ) {
+		$out['message'] = 'به‌روزرسانی خودکار با DLC_AUTO_UPDATE خاموش شده است.';
+		return $out;
+	}
+	if ( ! current_user_can( 'update_themes' ) && ! wp_doing_cron() && ! ( defined( 'WP_CLI' ) && WP_CLI ) ) {
+		$out['message'] = 'دسترسی لازم برای به‌روزرسانی قالب نیست.';
+		return $out;
+	}
+
+	// وضعیت به‌روزرسانی را تازه کن تا وردپرس بسته‌ی درست را ببیند.
+	delete_site_transient( 'update_themes' );
+	wp_update_themes();
+
+	$updates = get_site_transient( 'update_themes' );
+	$slug    = get_stylesheet();
+	if ( ! is_object( $updates ) || empty( $updates->response[ $slug ]['new_version'] ) ) {
+		$remote         = dlc_updater_remote( $force, true );
+		$out['message'] = is_array( $remote ) && '' !== $remote['error']
+			? $remote['error']
+			: 'قالب از قبل به‌روز است.';
+		return $out;
+	}
+
+	$out['to'] = (string) $updates->response[ $slug ]['new_version'];
+
+	require_once ABSPATH . 'wp-admin/includes/file.php';
+	require_once ABSPATH . 'wp-admin/includes/misc.php';
+	require_once ABSPATH . 'wp-admin/includes/class-wp-upgrader.php';
+
+	$skin     = new Automatic_Upgrader_Skin();
+	$upgrader = new Theme_Upgrader( $skin );
+	$result   = $upgrader->upgrade( $slug );
+
+	if ( is_wp_error( $result ) ) {
+		$out['message'] = 'خطا در به‌روزرسانی: ' . $result->get_error_message();
+		return $out;
+	}
+	if ( ! $result ) {
+		$out['message'] = 'به‌روزرسانی انجام نشد' . ( $skin->get_upgrade_messages() ? ': ' . implode( ' / ', (array) $skin->get_upgrade_messages() ) : '.' );
+		return $out;
+	}
+
+	// نسخه‌ی نصب‌شده را از فایل تازه بخوان (کلاس قالب کش شده است).
+	wp_clean_themes_cache();
+	$installed = (string) wp_get_theme( $slug )->get( 'Version' );
+	if ( version_compare( $installed, $out['to'], '<' ) ) {
+		$out['message'] = 'به‌روزرسانی اجرا شد اما نسخه‌ی نصب‌شده هنوز ' . $installed . ' است.';
+		return $out;
+	}
+
+	delete_site_transient( DLC_UPDATER_CACHE );
+
+	// محتوا و تنظیمات تازه‌ی همین نسخه بی‌درنگ ساخته شوند، نه با اولین ورود مدیر.
+	if ( function_exists( 'dlc_setup_auto_run' ) ) {
+		dlc_setup_auto_run( true );
+	}
+
+	$out['ok']      = true;
+	$out['message'] = 'قالب از ' . $out['from'] . ' به ' . $installed . ' به‌روز شد.';
+	update_option( 'dlc_auto_update_last', array( 'time' => time(), 'version' => $installed, 'log' => $out['message'] ), false );
+	return $out;
+}
+
+/**
+ * اجرای خودکار روزانه.
+ */
+function dlc_updater_cron_run() {
+	$done = dlc_updater_auto_install( true );
+	update_option( 'dlc_auto_update_last', array( 'time' => time(), 'version' => dlc_updater_installed_version(), 'log' => $done['message'] ), false );
+}
+add_action( 'dlc_auto_update_event', 'dlc_updater_cron_run' );
+
+/**
+ * زمان‌بندی رویداد روزانه (فقط یک‌بار ثبت می‌شود).
+ */
+function dlc_updater_schedule() {
+	if ( ! dlc_updater_config()['auto'] ) {
+		return;
+	}
+	if ( ! wp_next_scheduled( 'dlc_auto_update_event' ) ) {
+		wp_schedule_event( time() + 10 * MINUTE_IN_SECONDS, 'daily', 'dlc_auto_update_event' );
+	}
+}
+add_action( 'init', 'dlc_updater_schedule' );
+
+/**
+ * شبکه‌ی اطمینان: اگر WP-Cron در سایت خاموش باشد (DISABLE_WP_CRON)، روزانه
+ * یک‌بار در بازدید مدیر، نسخه بررسی و در صورت لزوم همین‌جا نصب می‌شود.
+ */
+function dlc_updater_admin_fallback() {
+	if ( ! current_user_can( 'update_themes' ) || ! dlc_updater_config()['auto'] ) {
+		return;
+	}
+	$last = (int) get_option( 'dlc_auto_update_check', 0 );
+	if ( $last > time() - DAY_IN_SECONDS ) {
+		return;
+	}
+	update_option( 'dlc_auto_update_check', time(), false );
+	$done = dlc_updater_auto_install( true );
+	if ( $done['ok'] ) {
+		update_option( 'dlc_auto_update_last', array( 'time' => time(), 'version' => $done['to'], 'log' => $done['message'] ), false );
+	}
+}
+add_action( 'admin_init', 'dlc_updater_admin_fallback', 20 );
+
+/**
+ * پاک‌سازی زمان‌بندی هنگام تعویض قالب (نکته‌ی سلامت وردپرس).
+ */
+function dlc_updater_unschedule() {
+	$time = wp_next_scheduled( 'dlc_auto_update_event' );
+	if ( $time ) {
+		wp_unschedule_event( $time, 'dlc_auto_update_event' );
+	}
+}
+add_action( 'switch_theme', 'dlc_updater_unschedule' );
+
+/**
+ * جابه‌جایی پوشه‌ی قالب؛ اگر move() میسر نبود، کپی و سپس پاک‌سازی مبدأ.
+ *
+ * روی بعضی هاست‌ها (FS_METHOD = ftp/ssh2) دسترسی rename به پوشه‌ی بالاتر رد
+ * می‌شود و به‌روزرسانی الکی شکست می‌خورد؛ این تابع مسیر جای‌گزین دارد.
+ *
+ * @param string $from مسیر مبدأ.
+ * @param string $to   مسیر مقصد.
+ */
+function dlc_updater_move_dir( $from, $to ) {
+	global $wp_filesystem;
+
+	// این ثابت‌ها در wp-admin/includes/file.php تعریف می‌شوند؛ برای اطمینان:
+	if ( ! defined( 'FS_CHMOD_DIR' ) ) {
+		define( 'FS_CHMOD_DIR', 0755 );
+	}
+	if ( ! defined( 'FS_CHMOD_FILE' ) ) {
+		define( 'FS_CHMOD_FILE', 0644 );
+	}
+	if ( ! $wp_filesystem ) {
+		return false;
+	}
+	if ( $wp_filesystem->move( $from, $to, true ) ) {
+		return true;
+	}
+	if ( ! $wp_filesystem->exists( $to ) && ! $wp_filesystem->mkdir( $to, FS_CHMOD_DIR ) ) {
+		return false;
+	}
+
+	$ok    = true;
+	$items = $wp_filesystem->dirlist( $from, true, true );
+	foreach ( (array) $items as $name => $item ) {
+		$src = trailingslashit( $from ) . $name;
+		$dst = trailingslashit( $to ) . $name;
+		if ( 'd' === $item['type'] ) {
+			$ok = dlc_updater_move_dir( $src, $dst ) && $ok;
+			continue;
+		}
+		$ok = $wp_filesystem->copy( $src, $dst, true, FS_CHMOD_FILE ) && $ok;
+	}
+
+	if ( ! $ok ) {
+		return false;
+	}
+	$wp_filesystem->delete( $from, true );
+	return true;
+}
+
+/**
  * بسته‌ی گیت‌هاب کل مخزن است؛ فقط پوشه‌ی قالب فرزند را به وردپرس تحویل می‌دهیم.
  *
  * @param string|WP_Error $source        پوشه‌ی استخراج‌شده.
@@ -235,7 +414,7 @@ function dlc_updater_source_selection( $source, $remote_source, $upgrader, $hook
 	if ( $wp_filesystem->exists( $to ) ) {
 		$wp_filesystem->delete( $to, true );
 	}
-	if ( ! $wp_filesystem->move( $from, $to, true ) ) {
+	if ( ! dlc_updater_move_dir( $from, $to ) ) {
 		return new WP_Error( 'dlc_move_failed', 'جابه‌جایی فایل‌های قالب در پوشه‌ی موقت ممکن نشد. به‌روزرسانی انجام نشد.' );
 	}
 
@@ -285,6 +464,22 @@ function dlc_updater_handle_check() {
 add_action( 'admin_post_dlc_check_update', 'dlc_updater_handle_check' );
 
 /**
+ * دکمه‌ی «نصب خودکار همین حالا»: همان مسیری که کرون روزانه اجرا می‌کند.
+ */
+function dlc_updater_handle_auto() {
+	if ( ! current_user_can( 'update_themes' ) ) {
+		wp_die( 'شما اجازه‌ی این کار را ندارید.' );
+	}
+	check_admin_referer( 'dlc_auto_update' );
+	$result = dlc_updater_auto_install( true );
+	$key    = $result['ok'] ? 'auto_ok' : 'auto_error';
+	set_transient( 'dlc_update_notice', array( $key => $result['message'] ), 5 * MINUTE_IN_SECONDS );
+	wp_safe_redirect( admin_url( 'themes.php?page=' . DLC_UPDATER_PAGE ) );
+	exit;
+}
+add_action( 'admin_post_dlc_auto_update', 'dlc_updater_handle_auto' );
+
+/**
  * خروجی صفحه.
  */
 function dlc_updater_render_page() {
@@ -306,6 +501,14 @@ function dlc_updater_render_page() {
 	<div class="wrap">
 		<h1>به‌روزرسانی قالب DLC</h1>
 
+		<?php
+		$notice = get_transient( 'dlc_update_notice' );
+		if ( is_array( $notice ) ) {
+			delete_transient( 'dlc_update_notice' );
+			$is_ok = isset( $notice['auto_ok'] );
+			echo '<div class="notice ' . ( $is_ok ? 'notice-success' : 'notice-error' ) . ' is-dismissible"><p>' . esc_html( (string) reset( $notice ) ) . '</p></div>';
+		}
+		?>
 		<?php if ( isset( $_GET['checked'] ) ) : // phpcs:ignore WordPress.Security.NonceVerification.Recommended ?>
 			<div class="notice notice-info is-dismissible"><p>بررسی انجام شد.</p></div>
 		<?php endif; ?>
@@ -325,6 +528,18 @@ function dlc_updater_render_page() {
 				<tr><th scope="row">آخرین بررسی</th><td><?php echo esc_html( wp_date( 'Y/m/d H:i', $remote['checked'] ) ); ?></td></tr>
 				<tr><th scope="row">مخزن</th><td dir="ltr" style="text-align:right"><?php echo esc_html( $c['repo'] . ' @ ' . $c['branch'] . ' / ' . $c['path'] ); ?></td></tr>
 				<tr><th scope="row">توکن (wp-config.php)</th><td><?php echo '' !== $c['token'] ? 'تنظیم شده ✔' : 'تنظیم نشده (فقط برای مخزن عمومی کار می‌کند)'; ?></td></tr>
+				<tr>
+					<th scope="row">به‌روزرسانی خودکار</th>
+					<td>
+						<?php echo $c['auto'] ? 'روشن — روزانه، بدون نیاز به کلیک ✔' : 'خاموش (DLC_AUTO_UPDATE)'; ?>
+						<?php
+						$last = get_option( 'dlc_auto_update_last' );
+						if ( is_array( $last ) && ! empty( $last['time'] ) ) {
+							echo '<br><small>آخرین اجرا: ' . esc_html( wp_date( 'Y/m/d H:i', (int) $last['time'] ) ) . ' — ' . esc_html( (string) $last['log'] ) . '</small>';
+						}
+						?>
+					</td>
+				</tr>
 			</tbody>
 		</table>
 
@@ -336,7 +551,13 @@ function dlc_updater_render_page() {
 			<?php endif; ?>
 		</p>
 
-		<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
+		<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>" style="display:inline-block;margin-inline-end:8px">
+			<input type="hidden" name="action" value="dlc_auto_update">
+			<?php wp_nonce_field( 'dlc_auto_update' ); ?>
+			<button type="submit" class="button button-secondary">نصب خودکار همین حالا</button>
+		</form>
+
+		<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>" style="display:inline-block">
 			<input type="hidden" name="action" value="dlc_check_update">
 			<?php wp_nonce_field( 'dlc_check_update' ); ?>
 			<button type="submit" class="button">بررسی نسخه‌ی جدید</button>
